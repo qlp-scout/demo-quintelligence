@@ -1,0 +1,423 @@
+openapi: 3.0.3
+info:
+  title: QLP Scout Demo - Task API
+  description: |
+    A simple task management API for demonstrating QLP Scout's API analysis mode.
+
+    Features:
+    - CRUD operations for tasks
+    - Filtering and sorting
+    - Task statistics
+    - Status transitions
+  version: 1.0.0
+  contact:
+    name: QLP Scout Team
+    url: https://github.com/qlp-scout/qlp-scout
+
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+tags:
+  - name: tasks
+    description: Task management operations
+  - name: stats
+    description: Statistics and reporting
+  - name: health
+    description: Health check endpoints
+
+paths:
+  /health:
+    get:
+      tags:
+        - health
+      summary: Health check
+      description: Returns the health status of the API
+      operationId: getHealth
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /tasks:
+    get:
+      tags:
+        - tasks
+      summary: List all tasks
+      description: Retrieve a list of tasks with optional filtering and sorting
+      operationId: listTasks
+      parameters:
+        - name: status
+          in: query
+          description: Filter by task status
+          schema:
+            type: string
+            enum: [pending, in_progress, completed]
+        - name: priority
+          in: query
+          description: Filter by priority
+          schema:
+            type: string
+            enum: [low, medium, high]
+        - name: assignee
+          in: query
+          description: Filter by assignee
+          schema:
+            type: string
+        - name: tag
+          in: query
+          description: Filter by tag
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          description: Sort field
+          schema:
+            type: string
+            enum: [createdAt, priority, title]
+        - name: order
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+      responses:
+        '200':
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+                  total:
+                    type: integer
+
+    post:
+      tags:
+        - tasks
+      summary: Create a new task
+      description: Create a new task with the provided details
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: Task created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /tasks/{id}:
+    get:
+      tags:
+        - tasks
+      summary: Get a task by ID
+      description: Retrieve a specific task by its ID
+      operationId: getTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      tags:
+        - tasks
+      summary: Update a task
+      description: Update an existing task
+      operationId: updateTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskRequest'
+      responses:
+        '200':
+          description: Task updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      tags:
+        - tasks
+      summary: Delete a task
+      description: Delete a task by ID
+      operationId: deleteTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Task deleted successfully
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /tasks/{id}/complete:
+    post:
+      tags:
+        - tasks
+      summary: Mark task as completed
+      description: Quick action to mark a task as completed
+      operationId: completeTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task marked as completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /stats:
+    get:
+      tags:
+        - stats
+      summary: Get task statistics
+      description: Get aggregate statistics about tasks
+      operationId: getStats
+      responses:
+        '200':
+          description: Task statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stats'
+
+components:
+  schemas:
+    Task:
+      type: object
+      required:
+        - id
+        - title
+        - status
+        - priority
+        - createdAt
+        - updatedAt
+        - tags
+      properties:
+        id:
+          type: string
+          description: Unique task identifier
+          example: task_1
+        title:
+          type: string
+          description: Task title
+          minLength: 1
+          maxLength: 200
+          example: Implement user authentication
+        description:
+          type: string
+          description: Detailed task description
+          example: Add JWT-based authentication to the API
+        status:
+          type: string
+          enum: [pending, in_progress, completed]
+          description: Current task status
+          example: pending
+        priority:
+          type: string
+          enum: [low, medium, high]
+          description: Task priority level
+          example: high
+        createdAt:
+          type: string
+          format: date-time
+          description: Task creation timestamp
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp
+        dueDate:
+          type: string
+          format: date-time
+          description: Task due date
+        tags:
+          type: array
+          items:
+            type: string
+          description: Task tags for categorization
+          example: [backend, security]
+        assignee:
+          type: string
+          description: Assigned user
+          example: john@example.com
+
+    CreateTaskRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Implement user authentication
+        description:
+          type: string
+          example: Add JWT-based authentication to the API
+        priority:
+          type: string
+          enum: [low, medium, high]
+          default: medium
+        dueDate:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+        assignee:
+          type: string
+
+    UpdateTaskRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        status:
+          type: string
+          enum: [pending, in_progress, completed]
+        priority:
+          type: string
+          enum: [low, medium, high]
+        dueDate:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+        assignee:
+          type: string
+
+    Stats:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total number of tasks
+          example: 25
+        byStatus:
+          type: object
+          properties:
+            pending:
+              type: integer
+              example: 10
+            in_progress:
+              type: integer
+              example: 8
+            completed:
+              type: integer
+              example: 7
+        byPriority:
+          type: object
+          properties:
+            low:
+              type: integer
+              example: 5
+            medium:
+              type: integer
+              example: 12
+            high:
+              type: integer
+              example: 8
+        overdue:
+          type: integer
+          description: Number of overdue tasks
+          example: 3
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+          example: Task not found
